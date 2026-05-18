@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SDGs Plastic-Free Sustainability – Beach Cleanup</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body { background:#0d1b2a; overflow:hidden; font-family:'Segoe UI',system-ui,sans-serif; }
+canvas { display:block; cursor:pointer; }
+
+/* ── glassmorphism header ── */
+#header {
+  position:fixed; top:0; left:0; right:0; z-index:20;
+  display:flex; justify-content:space-between; align-items:center;
+  padding:0 22px;
+  height:68px;
+  background:rgba(10,30,50,0.45);
+  backdrop-filter:blur(14px);
+  -webkit-backdrop-filter:blur(14px);
+  border-bottom:1px solid rgba(255,255,255,0.10);
+  pointer-events:none;
+}
+
+#game-title {
+  font-size:clamp(11px,1.55vw,17px);
+  font-weight:900;
+  color:#fff;
+  line-height:1.35;
+  max-width:54%;
+  letter-spacing:0.2px;
+  text-shadow:0 1px 6px rgba(0,0,0,0.7);
+}
+#game-title .sdgs { color:#ffe066; }
+#game-title .sub  { color:rgba(255,255,255,0.7); font-size:0.82em; font-weight:600; }
+
+/* scoreboard pill */
+#scoreboard {
+  display:flex; align-items:center; gap:16px;
+}
+.score-pill {
+  background:rgba(255,255,255,0.10);
+  border:1px solid rgba(255,255,255,0.18);
+  border-radius:14px;
+  padding:7px 16px;
+  text-align:center;
+  min-width:90px;
+}
+.pill-lbl  { font-size:9px; text-transform:uppercase; letter-spacing:1.2px; color:rgba(255,255,255,0.6); margin-bottom:1px; }
+.pill-val  { font-size:clamp(18px,2.6vw,28px); font-weight:900; color:#ffe066; line-height:1; transition:transform .12s; }
+.pill-val.bump { transform:scale(1.25); }
+#trash-pill .pill-val { font-size:clamp(14px,1.8vw,20px); color:#80ffb0; }
+#combo-pill {
+  background:rgba(255,80,80,0.18);
+  border:1px solid rgba(255,120,100,0.3);
+  border-radius:14px;
+  padding:7px 14px;
+  min-width:76px;
+  text-align:center;
+  opacity:0;
+  transform:scale(0.8);
+  transition:opacity .25s, transform .25s;
+}
+#combo-pill.active { opacity:1; transform:scale(1); }
+#combo-pill .pill-lbl { color:rgba(255,200,180,0.7); }
+#combo-pill .pill-val { color:#ff8a65; font-size:clamp(14px,1.8vw,20px); }
+
+/* ── overlay ── */
+#overlay {
+  position:fixed; inset:0;
+  background:rgba(5,15,30,0.82);
+  backdrop-filter:blur(6px);
+  display:none; align-items:center; justify-content:center; z-index:100;
+}
+#overlay.show { display:flex; }
+#mission-card {
+  background:linear-gradient(145deg,rgba(10,40,25,0.95),rgba(5,20,15,0.98));
+  border:1.5px solid rgba(76,175,80,0.55);
+  border-radius:26px;
+  padding:42px 52px;
+  max-width:480px; width:92%;
+  text-align:center;
+  box-shadow:0 0 80px rgba(76,175,80,0.25), 0 0 0 1px rgba(76,175,80,0.12);
+  animation:pop .45s cubic-bezier(.34,1.56,.64,1);
+}
+@keyframes pop { from{transform:scale(.55) translateY(30px);opacity:0} to{transform:scale(1) translateY(0);opacity:1} }
+#mc-icon  { font-size:52px; margin-bottom:8px; }
+#mc-title { font-size:32px; font-weight:900; color:#4caf50; letter-spacing:1.5px; }
+#mc-sub   { font-size:16px; color:#ffe066; font-weight:700; margin:8px 0 20px; opacity:.9; }
+#mc-stats {
+  background:rgba(255,255,255,0.04);
+  border:1px solid rgba(255,255,255,0.08);
+  border-radius:14px;
+  padding:16px 20px;
+  color:#a5d6a7; font-size:14px; line-height:2.2;
+  margin-bottom:26px; text-align:left;
+}
+#mc-stats strong { color:#fff; }
+#mc-grade { font-size:52px; font-weight:900; display:inline-block; }
+#divider  { border:none; border-top:1px solid rgba(255,255,255,0.07); margin:10px 0; }
+#next-btn {
+  background:linear-gradient(135deg,#43a047,#2e7d32);
+  color:#fff; border:none;
+  padding:14px 44px;
+  font-size:16px; font-weight:800;
+  border-radius:50px; cursor:pointer; letter-spacing:.8px;
+  box-shadow:0 4px 20px rgba(76,175,80,0.35);
+  transition:transform .15s, box-shadow .15s;
+  pointer-events:all;
+}
+#next-btn:hover  { transform:translateY(-2px); box-shadow:0 8px 28px rgba(76,175,80,0.5); }
+#next-btn:active { transform:translateY(0) scale(.97); }
+</style>
+</head>
+<body>
+
+<div id="header">
+  <div id="game-title">
+    🌊 <span class="sdgs">SDGs</span> Plastic-Free Sustainability<br>
+    <span class="sub">Beach Cleanup Game</span>
+  </div>
+  <div id="scoreboard">
+    <div class="score-pill" id="score-pill">
+      <div class="pill-lbl">Score</div>
+      <div class="pill-val" id="score-val">0</div>
+    </div>
+    <div class="score-pill" id="trash-pill">
+      <div class="pill-lbl">Remaining</div>
+      <div class="pill-val" id="trash-val">50</div>
+    </div>
+    <div id="combo-pill">
+      <div class="pill-lbl">Combo</div>
+      <div class="pill-val" id="combo-val"></div>
+    </div>
+  </div>
+</div>
+
+<canvas id="c"></canvas>
+
+<div id="overlay">
+  <div id="mission-card">
+    <div id="mc-icon">🏖️</div>
+    <div id="mc-title">MISSION COMPLETE!</div>
+    <div id="mc-sub"></div>
+    <div id="mc-stats"></div>
+    <button id="next-btn" onclick="nextLevel()">🚀 Go to the Next Level</button>
+  </div>
+</div>
+
+<script>
+/* ══════════════════════════════════════════
+   CANVAS & OFFSCREEN SETUP
+══════════════════════════════════════════ */
+const canvas = document.getElementById('c');
+const ctx    = canvas.getContext('2d');
+
+const bgCanvas  = document.createElement('canvas');
+const bgCtx     = bgCanvas.getContext('2d');
+const pebCanvas = document.createElement('canvas');
+const pebCtx    = pebCanvas.getContext('2d');
+
+let W, H;
+
+function resize() {
+  W = canvas.width = bgCanvas.width = pebCanvas.width = window.innerWidth;
+  H = canvas.height = bgCanvas.height = pebCanvas.height = window.innerHeight;
+  buildGradients();
+  buildPebbles();
+  drawStaticBg();
+  initClouds();
+}
+
+/* ══════════════════════════════════════════
+   STATIC BACKGROUND (sky/sun/sand — baked)
+══════════════════════════════════════════ */
+let skyGrad, seaGrad, sandGrad, sunGrad;
+
+function buildGradients() {
+  skyGrad = bgCtx.createLinearGradient(0,0,0,H*0.50);
+  skyGrad.addColorStop(0,'#3ab8f5');
+  skyGrad.addColorStop(0.6,'#7dd8f8');
+  skyGrad.addColorStop(1,'#c2eeff');
+
+  seaGrad = bgCtx.createLinearGradient(0,H*0.43,0,H*0.59);
+  seaGrad.addColorStop(0,'#1ab0f4');
+  seaGrad.addColorStop(1,'#0168a8');
+
+  sandGrad = bgCtx.createLinearGradient(0,H*0.55,0,H);
+  sandGrad.addColorStop(0,  '#f8d98e');
+  sandGrad.addColorStop(0.3,'#eabb65');
+  sandGrad.addColorStop(1,  '#c08030');
+
+  sunGrad = bgCtx.createRadialGradient(W-140,62,4,W-140,62,44);
+  sunGrad.addColorStop(0,'#fffde7');
+  sunGrad.addColorStop(0.5,'#ffe234');
+  sunGrad.addColorStop(1,'#ffa000');
+}
+
+function buildPebbles() {
+  pebCtx.clearRect(0,0,W,H);
+  pebCtx.globalAlpha = 0.11;
+  pebCtx.fillStyle   = '#5d4037';
+  for (let i=0;i<70;i++) {
+    const px=(i*137.5%100)/100*W;
+    const py=H*0.58+(i*97.3%100)/100*(H*0.38);
+    pebCtx.beginPath();
+    pebCtx.ellipse(px,py, 2+(i*53%60)/10, 1.5+(i*71%30)/10, (i*43%314)/100,0,Math.PI*2);
+    pebCtx.fill();
+  }
+}
+
+function drawStaticBg() {
+  bgCtx.clearRect(0,0,W,H);
+
+  // sky
+  bgCtx.fillStyle = skyGrad;
+  bgCtx.fillRect(0,0,W,H*0.50);
+
+  // sun glow rings (no blur — just layered circles, cheap)
+  for (let r=0;r<3;r++) {
+    bgCtx.beginPath();
+    bgCtx.arc(W-140,62, 44+r*16,0,Math.PI*2);
+    bgCtx.fillStyle=`rgba(255,230,100,${0.07-r*0.02})`;
+    bgCtx.fill();
+  }
+  // sun body
+  bgCtx.beginPath();
+  bgCtx.arc(W-140,62,44,0,Math.PI*2);
+  bgCtx.fillStyle = sunGrad;
+  bgCtx.fill();
+
+  // sea
+  bgCtx.fillStyle = seaGrad;
+  bgCtx.fillRect(0,H*0.43,W,H*0.16);
+
+  // sand
+  bgCtx.fillStyle = sandGrad;
+  bgCtx.fillRect(0,H*0.55,W,H*0.45);
+
+  // pebbles
+  bgCtx.drawImage(pebCanvas,0,0);
+}
+
+/* ══════════════════════════════════════════
+   ANIMATED CLOUDS (left → right, drawn every frame)
+══════════════════════════════════════════ */
+let clouds = [];
+
+function initClouds() {
+  /* seed clouds at various x positions so screen isn't empty at start */
+  clouds = [
+    { x:-20,  y:H*0.05, w:180, h:56, speed:0.18, alpha:0.88 },
+    { x:W*0.18,y:H*0.04,w:130, h:42, speed:0.12, alpha:0.75 },
+    { x:W*0.42,y:H*0.07,w:210, h:66, speed:0.22, alpha:0.82 },
+    { x:W*0.65,y:H*0.03,w:155, h:50, speed:0.15, alpha:0.70 },
+    { x:W*0.83,y:H*0.06,w:120, h:38, speed:0.20, alpha:0.78 },
+    /* a few offscreen right — will cycle back through */
+    { x:W+60,  y:H*0.055,w:170,h:54, speed:0.17, alpha:0.80 },
+    { x:W+220, y:H*0.035,w:140,h:44, speed:0.13, alpha:0.72 },
+  ];
+}
+
+/* draw one cloud puff at (cx,cy) of given (w,h) */
+function cloudShape(c, cx, cy, w, h, alpha) {
+  c.save();
+  c.globalAlpha = alpha;
+  c.fillStyle   = '#fff';
+  c.beginPath();
+  /* base ellipse */
+  c.ellipse(cx,          cy,          w*0.50, h*0.50, 0, 0, Math.PI*2);
+  c.ellipse(cx+w*0.28,  cy-h*0.28,  w*0.38, h*0.58, 0, 0, Math.PI*2);
+  c.ellipse(cx+w*0.58,  cy-h*0.12,  w*0.30, h*0.48, 0, 0, Math.PI*2);
+  c.ellipse(cx-w*0.26,  cy-h*0.15,  w*0.28, h*0.42, 0, 0, Math.PI*2);
+  c.fill();
+  /* soft inner highlight */
+  c.globalAlpha = alpha * 0.35;
+  c.fillStyle   = '#e8f5ff';
+  c.beginPath();
+  c.ellipse(cx+w*0.12,  cy-h*0.20,  w*0.22, h*0.28, 0, 0, Math.PI*2);
+  c.fill();
+  c.restore();
+}
+
+function updateAndDrawClouds(dt) {
+  for (let i=0;i<clouds.length;i++) {
+    const cl = clouds[i];
+    cl.x += cl.speed * dt;
+    /* wrap: when fully off right edge, reset to just off left */
+    if (cl.x - cl.w*0.1 > W + cl.w) {
+      cl.x = -cl.w * 1.2;
+      cl.y = H * (0.02 + Math.random()*0.07);
+    }
+    cloudShape(ctx, cl.x, cl.y, cl.w, cl.h, cl.alpha);
+  }
+}
+
+/* ══════════════════════════════════════════
+   WAVE & SHORELINE
+══════════════════════════════════════════ */
+const WSTEP = 22;
+
+function drawWaves(t) {
+  /* two wave layers */
+  for (let w=0;w<2;w++) {
+    const base = H*0.455 + w*15;
+    ctx.save();
+    ctx.globalAlpha = 0.22 + w*0.06;
+    ctx.fillStyle = w===0 ? '#78d4f5' : '#fff';
+    ctx.beginPath();
+    ctx.moveTo(0, base);
+    for (let x=0;x<=W;x+=WSTEP)
+      ctx.lineTo(x, base + Math.sin(x*0.012 + t*(1+w*0.3))*9);
+    ctx.lineTo(W,H*0.59); ctx.lineTo(0,H*0.59);
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+  /* wet-sand shimmer line */
+  ctx.save();
+  ctx.globalAlpha = 0.20;
+  ctx.fillStyle = '#5bc8f0';
+  ctx.beginPath();
+  ctx.moveTo(0,H*0.558);
+  for (let x=0;x<=W;x+=WSTEP)
+    ctx.lineTo(x, H*0.558 + Math.sin(x*0.018+t*0.65)*4);
+  ctx.lineTo(W,H*0.572); ctx.lineTo(0,H*0.572);
+  ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+
+/* ══════════════════════════════════════════
+   HUD — PROGRESS BAR + LEVEL BADGE
+══════════════════════════════════════════ */
+function rrect(c,x,y,w,h,r) {
+  if(w<=0)return;
+  const R=Math.min(r,w/2,h/2);
+  c.beginPath();
+  c.moveTo(x+R,y); c.lineTo(x+w-R,y); c.quadraticCurveTo(x+w,y,x+w,y+R);
+  c.lineTo(x+w,y+h-R); c.quadraticCurveTo(x+w,y+h,x+w-R,y+h);
+  c.lineTo(x+R,y+h); c.quadraticCurveTo(x,y+h,x,y+h-R);
+  c.lineTo(x,y+R); c.quadraticCurveTo(x,y,x+R,y);
+  c.closePath();
+}
+
+/* smooth progress fill (interpolated) */
+let smoothFill = 0;
+
+function drawHUDCanvas() {
+  const pbW  = Math.min(440, W*0.62);
+  const pbX  = (W-pbW)/2;
+  const pbY  = H - 30;
+  const pct  = collected/TOTAL;
+
+  /* lerp smoothFill toward real pct */
+  smoothFill += (pct - smoothFill) * 0.08;
+
+  const fill = smoothFill * pbW;
+
+  ctx.save();
+
+  /* track shadow */
+  ctx.globalAlpha = 0.55;
+  ctx.fillStyle   = 'rgba(0,0,0,0.5)';
+  rrect(ctx,pbX,pbY,pbW,13,7); ctx.fill();
+
+  /* track bg */
+  ctx.globalAlpha = 1;
+  ctx.fillStyle   = 'rgba(255,255,255,0.10)';
+  rrect(ctx,pbX,pbY,pbW,13,7); ctx.fill();
+
+  /* fill gradient */
+  if (fill > 2) {
+    const pg = ctx.createLinearGradient(pbX,0,pbX+pbW,0);
+    pg.addColorStop(0,'#00c853');
+    pg.addColorStop(0.6,'#69f0ae');
+    pg.addColorStop(1,'#ffe066');
+    ctx.fillStyle = pg;
+    rrect(ctx,pbX,pbY,fill,13,7); ctx.fill();
+
+    /* glow top stripe */
+    ctx.globalAlpha = 0.35;
+    ctx.fillStyle   = '#fff';
+    rrect(ctx,pbX+2,pbY+2,fill-4,4,3); ctx.fill();
+  }
+
+  /* border */
+  ctx.globalAlpha = 0.30;
+  ctx.strokeStyle = '#fff';
+  ctx.lineWidth   = 1;
+  rrect(ctx,pbX,pbY,pbW,13,7); ctx.stroke();
+
+  /* label */
+  ctx.globalAlpha = 1;
+  ctx.fillStyle   = 'rgba(255,255,255,0.90)';
+  ctx.font        = '600 11px Segoe UI';
+  ctx.textAlign   = 'center';
+  ctx.fillText(`${collected} / ${TOTAL} collected`, W/2, pbY-6);
+
+  /* level badge (bottom-left area) */
+  const bx=18, by=H-30, bw=86, bh=24;
+  ctx.globalAlpha = 0.50;
+  ctx.fillStyle   = 'rgba(0,10,20,0.7)';
+  rrect(ctx,bx,by,bw,bh,12); ctx.fill();
+  ctx.globalAlpha = 0.50;
+  ctx.strokeStyle = '#ffe066';
+  ctx.lineWidth   = 1;
+  rrect(ctx,bx,by,bw,bh,12); ctx.stroke();
+  ctx.globalAlpha = 1;
+  ctx.fillStyle   = '#ffe066';
+  ctx.font        = '800 11px Segoe UI';
+  ctx.textAlign   = 'center';
+  ctx.fillText(`✦ LEVEL ${level}`, bx+bw/2, by+bh/2+4);
+
+  ctx.restore();
+}
+
+/* ══════════════════════════════════════════
+   GAME STATE
+══════════════════════════════════════════ */
+const TOTAL = 50;
+let score=0, collected=0, level=1;
+let comboCount=0, comboTimer=null, lastClick=0;
+let startTime, trashItems=[], particles=[];
+let waveT=0, needHudUpdate=true;
+let displayScore=0; /* animated score counter */
+
+const TRASH_TYPES = [
+  {emoji:'🍶',pts:10,sz:34},{emoji:'🥤',pts:8, sz:30},
+  {emoji:'🛍️',pts:15,sz:36},{emoji:'📦',pts:6, sz:28},
+  {emoji:'🍱',pts:20,sz:40},{emoji:'🥫',pts:12,sz:32},
+  {emoji:'🧴',pts:18,sz:38},{emoji:'🍼',pts:14,sz:30},
+  {emoji:'🥡',pts:9, sz:32},{emoji:'🎈',pts:25,sz:28},
+  {emoji:'🧃',pts:7, sz:26},{emoji:'📦',pts:30,sz:42},
+  {emoji:'🧻',pts:5, sz:26},{emoji:'📦',pts:16,sz:34},
+  {emoji:'🧂',pts:11,sz:30},
+];
+
+function rand(a,b)    { return Math.random()*(b-a)+a; }
+function randInt(a,b) { return Math.floor(rand(a,b+1)); }
+
+/* ══════════════════════════════════════════
+   SPAWN TRASH
+══════════════════════════════════════════ */
+function spawnTrash() {
+  trashItems=[];
+  const placed=[];
+  for (let i=0;i<TOTAL;i++) {
+    const t=TRASH_TYPES[randInt(0,TRASH_TYPES.length-1)];
+    let x,y,tries=0;
+    do {
+      x=rand(0.04,0.95)*W;
+      y=rand(0.59,0.91)*H;
+      tries++;
+    } while(tries<15&&placed.some(p=>Math.abs(p.x-x)<36&&Math.abs(p.y-y)<36));
+    placed.push({x,y});
+    const sc=rand(0.80,1.40);
+    trashItems.push({
+      type:t, x, y,
+      angle:rand(-55,55)*Math.PI/180,
+      size:t.sz*sc,
+      alive:true, hoverScale:1, targetScale:1,
+      dying:false, dyingT:0,
+      /* spawn-in bounce */
+      spawnT:0, spawning:true,
+      spawnDelay: i*0.018,
+    });
+  }
+}
+
+/* ══════════════════════════════════════════
+   DRAW TRASH
+══════════════════════════════════════════ */
+function drawTrash(t) {
+  for (let i=0;i<trashItems.length;i++) {
+    const it=trashItems[i];
+    if(!it.alive&&!it.dying) continue;
+    if(it.spawning) continue; /* still waiting */
+
+    let sc=it.hoverScale, alpha=1, extraRot=0;
+
+    if (it.dying) {
+      const td=it.dyingT;
+      sc=(1-td)*it.hoverScale;
+      alpha=1-td;
+      extraRot=td*Math.PI*1.5;
+    }
+
+    ctx.save();
+    ctx.globalAlpha=alpha;
+    ctx.translate(it.x,it.y);
+    ctx.rotate(it.angle+extraRot);
+    ctx.scale(sc,sc);
+    ctx.font=`${it.size}px serif`;
+    ctx.textAlign='center';
+    ctx.textBaseline='middle';
+    ctx.fillText(it.type.emoji,0,0);
+    ctx.restore();
+  }
+}
+
+/* ══════════════════════════════════════════
+   PARTICLES
+══════════════════════════════════════════ */
+const SCORE_COL=['#ffe066','#80ffb0','#ff8a65','#80deea','#f48fb1'];
+const SPARK_COL=['#ffe066','#4caf50','#4fc3f7','#ff8a65','#ce93d8','#fff'];
+
+function addFloatScore(x,y,pts,combo) {
+  particles.push({type:'score',x,y,
+    text:combo>1?`+${pts} ×${combo}!`:`+${pts}`,
+    color:SCORE_COL[Math.min(combo-1,4)],
+    life:1,vy:-2.2, fontSize:20+Math.min(combo,5)*2 });
+}
+
+function addSparkles(x,y) {
+  for(let i=0;i<10;i++){
+    const a=(i/10)*Math.PI*2, sp=rand(2.5,5.5);
+    particles.push({type:'spark',x,y,
+      vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,
+      color:SPARK_COL[i%6],size:rand(3,8),life:1});
+  }
+  /* ring burst */
+  for(let i=0;i<6;i++){
+    const a=(i/6)*Math.PI*2;
+    particles.push({type:'ring',x,y,
+      vx:Math.cos(a)*2.5,vy:Math.sin(a)*2.5,
+      color:'rgba(255,255,255,0.6)',
+      r:4,maxR:22,life:1});
+  }
+}
+
+function tickParticles(dt) {
+  for(let i=particles.length-1;i>=0;i--){
+    const p=particles[i];
+    if(p.type==='score'){p.y+=p.vy*dt;p.life-=0.022*dt;}
+    else if(p.type==='spark'){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=0.18*dt;p.life-=0.040*dt;}
+    else{p.x+=p.vx*dt;p.y+=p.vy*dt;p.r=p.maxR*(1-p.life);p.life-=0.048*dt;}
+    if(p.life<=0) particles.splice(i,1);
+  }
+}
+
+function drawParticles() {
+  for(let i=0;i<particles.length;i++){
+    const p=particles[i];
+    const a=Math.max(0,p.life);
+    ctx.save();
+    ctx.globalAlpha=a;
+    if(p.type==='score'){
+      ctx.font=`900 ${p.fontSize}px Segoe UI`;
+      ctx.textAlign='center';
+      ctx.fillStyle=p.color;
+      ctx.fillText(p.text,p.x,p.y);
+    } else if(p.type==='spark'){
+      ctx.fillStyle=p.color;
+      ctx.beginPath();
+      ctx.arc(p.x,p.y,p.size*p.life,0,Math.PI*2);
+      ctx.fill();
+    } else {
+      ctx.strokeStyle=p.color;
+      ctx.lineWidth=2;
+      ctx.beginPath();
+      ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+
+/* ══════════════════════════════════════════
+   INPUT
+══════════════════════════════════════════ */
+canvas.addEventListener('click',e=>{
+  const r=canvas.getBoundingClientRect();
+  const mx=e.clientX-r.left,my=e.clientY-r.top;
+  for(let i=trashItems.length-1;i>=0;i--){
+    const it=trashItems[i];
+    if(!it.alive||it.spawning) continue;
+    if(Math.abs(mx-it.x)<it.size*0.72&&Math.abs(my-it.y)<it.size*0.72){
+      hitTrash(it,mx,my); break;
+    }
+  }
+});
+
+let lastMoveT=0;
+canvas.addEventListener('mousemove',e=>{
+  const now=performance.now();
+  if(now-lastMoveT<30)return;
+  lastMoveT=now;
+  const r=canvas.getBoundingClientRect();
+  const mx=e.clientX-r.left,my=e.clientY-r.top;
+  for(let i=0;i<trashItems.length;i++){
+    const it=trashItems[i];
+    if(!it.alive||it.spawning) continue;
+    it.targetScale=(Math.abs(mx-it.x)<it.size*0.72&&Math.abs(my-it.y)<it.size*0.72)?1.30:1;
+  }
+});
+
+function hitTrash(it,mx,my){
+  const now=Date.now();
+  comboCount=(now-lastClick<380)?comboCount+1:1;
+  lastClick=now;
+  const pts=it.type.pts*Math.min(comboCount,5)*level;
+  score+=pts; collected++;
+  it.alive=false; it.dying=true;
+  addFloatScore(mx,my-12,pts,comboCount);
+  addSparkles(mx,my);
+  needHudUpdate=true;
+  if(comboCount>1){
+    const cp=document.getElementById('combo-pill');
+    document.getElementById('combo-val').textContent=
+      comboCount>=5?`🔥×${comboCount}!`:`⚡×${comboCount}`;
+    cp.classList.add('active');
+    clearTimeout(comboTimer);
+    comboTimer=setTimeout(()=>{cp.classList.remove('active');comboCount=0;},1400);
+  }
+  if(collected>=TOTAL) setTimeout(showComplete,550);
+}
+
+/* ══════════════════════════════════════════
+   DOM HUD (score counter, remaining)
+══════════════════════════════════════════ */
+function updateHUD() {
+  if(!needHudUpdate) return;
+  needHudUpdate=false;
+  const rem=TOTAL-collected;
+  document.getElementById('trash-val').textContent=rem;
+}
+
+/* animated score roll */
+function tickDisplayScore() {
+  if(displayScore===score) return;
+  const diff=score-displayScore;
+  displayScore+=Math.ceil(diff*0.18);
+  if(displayScore>score) displayScore=score;
+  const el=document.getElementById('score-val');
+  el.textContent=displayScore.toLocaleString();
+  /* bump animation */
+  el.classList.remove('bump');
+  void el.offsetWidth;
+  el.classList.add('bump');
+  setTimeout(()=>el.classList.remove('bump'),120);
+}
+
+/* ══════════════════════════════════════════
+   COMPLETE SCREEN
+══════════════════════════════════════════ */
+function showComplete(){
+  const el=Math.round((Date.now()-startTime)/1000);
+  const mm=Math.floor(el/60),ss=el%60;
+  const ts=mm?`${mm}m ${ss}s`:`${ss}s`;
+  const grade=score>=1400?'S':score>=950?'A':score>=600?'B':'C';
+  const gc={S:'#ffe066',A:'#80ffb0',B:'#80deea',C:'#ffcc80'}[grade];
+  const icon={S:'🏆',A:'🌟',B:'👍',C:'✅'}[grade];
+  document.getElementById('mc-icon').textContent=icon;
+  document.getElementById('mc-sub').textContent=
+    level===1?'Beach is spotless! Amazing work! 🌿':`Level ${level} cleared! You're a cleanup hero! 🌊`;
+  document.getElementById('mc-stats').innerHTML=
+    `<strong>Final Score</strong> &nbsp;${score.toLocaleString()} pts<hr id="divider">`+
+    `<strong>Time</strong> &nbsp;${ts}<br>`+
+    `<strong>Items Cleaned</strong> &nbsp;${TOTAL}<br>`+
+    `<strong>Performance</strong> &nbsp;<span id="mc-grade" style="color:${gc}">${grade}</span>`;
+  document.getElementById('overlay').classList.add('show');
+}
+
+function nextLevel(){
+  level++;score=0;collected=0;comboCount=0;displayScore=0;smoothFill=0;needHudUpdate=true;
+  document.getElementById('overlay').classList.remove('show');
+  document.getElementById('score-val').textContent='0';
+  document.getElementById('trash-val').textContent=TOTAL;
+  document.getElementById('combo-pill').classList.remove('active');
+  particles=[];
+  spawnTrash();startTime=Date.now();
+}
+
+/* ══════════════════════════════════════════
+   MAIN LOOP
+══════════════════════════════════════════ */
+let prevT=0;
+
+function loop(ts){
+  const dt=Math.min((ts-prevT)/16.667,3);
+  prevT=ts;
+  waveT=ts*0.001;
+
+  /* blit static bg */
+  ctx.drawImage(bgCanvas,0,0);
+
+  /* animated clouds BEFORE waves so waves go on top */
+  updateAndDrawClouds(dt);
+
+  drawWaves(waveT);
+
+  /* tick trash — spawn-in bounce + dying + hover lerp */
+  for(let i=0;i<trashItems.length;i++){
+    const it=trashItems[i];
+
+    /* spawn delay */
+    if(it.spawning){
+      it.spawnT+=dt*0.07;
+      if(it.spawnT>=it.spawnDelay){
+        it.spawning=false;
+        it.hoverScale=0;
+        it.targetScale=1;
+      }
+      continue;
+    }
+
+    if(it.dying){
+      it.dyingT=Math.min(1,it.dyingT+0.09*dt);
+      if(it.dyingT>=1) it.dying=false;
+    }
+    if(it.alive){
+      it.hoverScale+=(it.targetScale-it.hoverScale)*0.20*dt;
+      if(it.hoverScale<1) it.hoverScale+=(1-it.hoverScale)*0.20*dt;
+    }
+  }
+
+  drawTrash(waveT);
+  tickParticles(dt);
+  drawParticles();
+  drawHUDCanvas();
+  tickDisplayScore();
+  updateHUD();
+
+  requestAnimationFrame(loop);
+}
+
+/* ══════════════════════════════════════════
+   INIT
+══════════════════════════════════════════ */
+resize();
+spawnTrash();
+startTime=Date.now();
+requestAnimationFrame(loop);
+window.addEventListener('resize',()=>{resize();});
+</script>
+</body>
+</html>
